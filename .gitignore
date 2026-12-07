@@ -1,0 +1,12 @@
+.lake/
+.lake/packages/
+.lake/build/
+*.olean
+*.ilean
+*.olean.private
+*.ilean.private
+*.swp
+.DS_Store
+Thumbs.db
+.vscode/
+build/

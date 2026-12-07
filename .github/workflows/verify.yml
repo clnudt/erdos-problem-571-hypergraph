@@ -1,0 +1,69 @@
+name: verify
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build and audit axioms
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install elan (Lean version manager)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: |
+          lake --version
+          cat lean-toolchain
+
+      - name: Restore mathlib oleans from cache
+        run: lake exe cache get
+
+      - name: Build
+        run: lake build
+
+      - name: No 'sorry' allowed
+        run: |
+          if grep -rn --include='*.lean' -w sorry . ; then
+            echo "::error::found 'sorry' in the sources"
+            exit 1
+          fi
+          echo "no 'sorry' found"
+
+      - name: Axiom audit
+        run: |
+          lake env lean CheckAxioms.lean | tee axioms.txt
+          {
+            echo '### Axiom audit (`lake env lean CheckAxioms.lean`)'
+            echo '```'
+            cat axioms.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Assert trust boundary
+        run: |
+          set -eu
+          ! grep -q 'sorryAx' axioms.txt
+          grep -q 'rootedES_upper' axioms.txt
+          grep -q 'uniformDichotomy' axioms.txt
+          echo "OK: no sorryAx, and both declared axioms are in play."
+
+      - name: Upload audit output
+        uses: actions/upload-artifact@v4
+        with:
+          name: axiom-audit
+          path: axioms.txt
