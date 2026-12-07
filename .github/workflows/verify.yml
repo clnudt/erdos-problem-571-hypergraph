@@ -38,11 +38,11 @@ jobs:
 
       - name: No 'sorry' allowed
         run: |
-          if grep -rn --include='*.lean' -w sorry . ; then
+          if grep -rn --include='*.lean' --exclude-dir=.lake -w sorry . ; then
             echo "::error::found 'sorry' in the sources"
             exit 1
           fi
-          echo "no 'sorry' found"
+          echo "no 'sorry' found in the project sources"
 
       - name: Axiom audit
         run: |
